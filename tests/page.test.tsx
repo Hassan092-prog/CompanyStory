@@ -1,0 +1,75 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { App } from '../src/App'
+
+beforeEach(() => {
+  window.scrollTo = vi.fn()
+  render(<App />)
+})
+afterEach(cleanup)
+
+/** The smallest block that a reader sees as one unit. */
+const BLOCK = '.readout, .chart-side, .year-story, .filings li, .problem, .numbers > div, tr'
+
+function correctedWithoutNote() {
+  const pattern = /₹8\.91 crore|₹77 lakh|up 40%|grows 40%|up 26%/
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  const bad: string[] = []
+  while (walker.nextNode()) {
+    const text = walker.currentNode.textContent ?? ''
+    if (!pattern.test(text)) continue
+    const block = walker.currentNode.parentElement!.closest(BLOCK)
+    if (!block || !/filed as ₹8\.91 lakh/.test(block.textContent ?? '')) bad.push(text)
+  }
+  return bad
+}
+
+it('never shows a corrected figure without saying so', async () => {
+  const user = userEvent.setup()
+  expect(correctedWithoutNote()).toEqual([])
+  for (const column of screen.getAllByRole('button', { name: /^20\d\d-\d\d:/ })) {
+    await user.click(column)
+    expect(correctedWithoutNote()).toEqual([])
+  }
+  expect(screen.getByRole('button', { name: /^2023-24:.*Corrected by us/ })).toBeTruthy()
+})
+
+it('shows filings as filed for a year', async () => {
+  const button = screen.getByRole('button', { name: /filings for 2021-22/ })
+  await userEvent.click(button)
+  const panel = document.getElementById(button.getAttribute('aria-controls')!)!
+  expect(panel.hidden).toBe(false)
+  expect(within(panel).getByText(/Replaced by S1171/)).toBeTruthy()
+})
+
+it.each([['Empty file', /file is empty/], ['Broken file', /couldn’t read this file/], ['Not filings', /doesn’t look like company filings/]])(
+  '%s keeps the current story and explains the problem', async (label, message) => {
+    await userEvent.click(screen.getByRole('button', { name: label }))
+    expect(within(screen.getByRole('alert')).getByText(message)).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Tarangini')
+  })
+
+it('loads a file with some bad filings, then goes back', async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Some bad filings' }))
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Kaveri Tiles')
+  expect(screen.getByText('We skipped 3 of 8 filings')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: /Back to Tarangini/ }))
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Tarangini')
+})
+
+it('shortens a very long file', async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Very long file' }))
+  expect(document.querySelectorAll('.year')).toHaveLength(10)
+  expect(document.querySelectorAll('.column')).toHaveLength(10)
+  await userEvent.click(screen.getByRole('button', { name: /Show all 60 years/ }))
+  expect(document.querySelectorAll('.column')).toHaveLength(60)
+})
+
+it('treats text in a file as text, never as code', async () => {
+  const file = new File([JSON.stringify({ company: '<img src=x onerror=alert(1)>', filings: [{ form: 'Accounts', financial_year: '2020-21', unit: 'lakhs', revenue: 5, profit: 1 }] })], 'a.json')
+  await userEvent.upload(screen.getByLabelText('Filings file'), file)
+  await screen.findByText(/You’re viewing/)
+  expect(document.querySelector('main img')).toBeNull()
+})
