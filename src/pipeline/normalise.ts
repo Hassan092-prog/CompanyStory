@@ -1,17 +1,16 @@
-import { asFiled, cut, trim } from './format'
+/**
+ * Step 2: turn each raw record into a `Filing` with one format for dates, years, units and numbers.
+ * Records that can't be used are returned as `Skipped`, with a reason the reader will see.
+ */
+import { asFiled, cut, NAME_LENGTH, trim } from './format'
 import { isRecord } from './parse'
+import { readDate, readFy, readUnit, text, toNumber, UNITS } from './read'
 import type { Filing, Kind, Money, Skipped } from './types'
 
-/** Rupees in one of each unit. */
-export const UNITS: Record<string, number> = { rupees: 1, thousands: 1e3, lakhs: 1e5, millions: 1e6, crores: 1e7 }
-const UNIT_NAMES: Record<string, string> = {
-  rupee: 'rupees', rupees: 'rupees', rs: 'rupees', inr: 'rupees', '₹': 'rupees',
-  thousand: 'thousands', thousands: 'thousands',
-  lakh: 'lakhs', lakhs: 'lakhs', lac: 'lakhs', lacs: 'lakhs',
-  million: 'millions', millions: 'millions',
-  crore: 'crores', crores: 'crores', cr: 'crores',
-}
+/** IDs longer than this are shortened on the page. */
+const ID_LENGTH = 40
 
+/** Forms the story knows about. Any other form is kept and listed under its own name. */
 const KINDS: Record<string, Kind> = {
   incorporation: 'incorporation',
   accounts: 'accounts',
@@ -23,56 +22,18 @@ const KINDS: Record<string, Kind> = {
   'director joined': 'director-joined',
 }
 
-const text = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '')
-
-/** Larger than India's whole economy in rupees, so never a real company figure. */
-const ABSURD = 1e15
-
-export function toNumber(v: unknown): number | undefined {
-  if (typeof v === 'number') return Math.abs(v) < ABSURD ? v : undefined
-  if (typeof v !== 'string') return undefined
-  const cleaned = v.replace(/[₹,\s]/g, '').replace(/^−/, '-')
-  return /^-?\d+(\.\d+)?$/.test(cleaned) ? toNumber(Number(cleaned)) : undefined
-}
-
-function iso(y: number, m: number, d: number): string | null {
-  const date = new Date(Date.UTC(y, m - 1, d))
-  const real = date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
-  return real && y >= 1850 && y <= 2100 ? date.toISOString().slice(0, 10) : null
-}
-
-export function readDate(raw: string): { filed: string | null; dateStyle: Filing['dateStyle'] } {
-  const standard = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:T.*)?$/.exec(raw)
-  if (standard) {
-    const filed = iso(Number(standard[1]), Number(standard[2]), Number(standard[3]))
-    return { filed, dateStyle: filed ? 'iso' : 'none' }
-  }
-  const slashed = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(raw)
-  if (slashed) {
-    const [a, b, y] = [Number(slashed[1]), Number(slashed[2]), Number(slashed[3])]
-    // Indian dates put the day first. Only read month first when nothing else is possible.
-    const dayFirst = iso(y, b, a)
-    if (dayFirst) return { filed: dayFirst, dateStyle: 'day-first' }
-    const monthFirst = iso(y, a, b)
-    if (monthFirst) return { filed: monthFirst, dateStyle: 'month-first' }
-  }
-  return { filed: null, dateStyle: 'none' }
-}
-
-export function readFy(raw: string): number | null {
-  const m = /^(?:FY\s*)?(\d{4})\s*[-–/]\s*(\d{4}|\d{2})$/i.exec(raw)
-  if (!m) return null
-  const start = Number(m[1])
-  const end = Number(m[2])
-  const follows = m[2]!.length === 4 ? end === start + 1 : end === (start + 1) % 100
-  return follows && start >= 1850 && start <= 2100 ? start : null
-}
-
+/** Labels for fields whose names need rewording. */
 const LABELS: Record<string, string> = {
-  filed: 'Filed on', financial_year: 'Financial year', capital_inr: 'Capital (₹)', raised_inr: 'Raised (₹)', amount_inr: 'Amount (₹)',
+  filed: 'Filed on',
+  financial_year: 'Financial year',
+  capital_inr: 'Capital (₹)',
+  raised_inr: 'Raised (₹)',
+  amount_inr: 'Amount (₹)',
 }
+/** "raised_inr" becomes "Raised (₹)", and an unknown "some_field" becomes "Some field". */
 const labelFor = (key: string) => LABELS[key] ?? (key.charAt(0).toUpperCase() + key.slice(1)).replace(/_/g, ' ')
 
+/** A raw value as text for the evidence view. */
 function show(value: unknown): string {
   if (typeof value === 'number') return trim(value, 4)
   if (Array.isArray(value)) return value.map(show).join(', ')
@@ -85,18 +46,18 @@ export function normalise(raw: unknown, position: number): Filing | Skipped {
   if (!isRecord(raw)) return { position, id: '', reason: 'It isn’t a filing record.' }
   const id = text(raw.id)
   const form = text(raw.form)
-  const skip = (reason: string): Skipped => ({ position, id: cut(id, 40), reason })
+  const skip = (reason: string): Skipped => ({ position, id: cut(id, ID_LENGTH), reason })
   if (!form) return skip('It doesn’t say what type of filing it is.')
 
   const kind = KINDS[form.toLowerCase()] ?? 'other'
-  const unitText = text(raw.unit)
-  const unit = UNIT_NAMES[unitText.toLowerCase()]
-  const source = cut(id, 40) || `Filing ${position}`
+  const unit = readUnit(text(raw.unit))
+  const source = cut(id, ID_LENGTH) || `Filing ${position}`
   const rawRevenue = toNumber(raw.revenue)
   const rawProfit = toNumber(raw.profit)
   if (kind === 'accounts' && rawRevenue === undefined && rawProfit === undefined) {
     return skip('These accounts have no readable revenue or profit.')
   }
+  // Without a unit the size is unknown, so there is no figure to show.
   const toMoney = (value: number | undefined): Money | undefined =>
     value === undefined || !unit
       ? undefined
@@ -114,6 +75,7 @@ export function normalise(raw: unknown, position: number): Filing | Skipped {
     unit,
     rawRevenue,
     rawProfit,
+    // Negative revenue is reported as a problem and left out, not charted.
     revenue: rawRevenue !== undefined && rawRevenue < 0 ? undefined : toMoney(rawRevenue),
     profit: toMoney(rawProfit),
     revised: /revis|amend/i.test(text(raw.note)),
@@ -123,8 +85,15 @@ export function normalise(raw: unknown, position: number): Filing | Skipped {
     lender: cut(text(raw.lender)) || undefined,
     amount: toNumber(raw.capital_inr) ?? toNumber(raw.raised_inr) ?? toNumber(raw.amount_inr),
     shares: toNumber(raw.shares),
+    // An ID or form shown elsewhere is only repeated here when it had to be shortened.
     rows: Object.entries(raw)
-      .filter(([key, value]) => (key !== 'id' || id.length > 40) && (key !== 'form' || form.length > 60) && value !== null && value !== '')
+      .filter(
+        ([key, value]) =>
+          (key !== 'id' || id.length > ID_LENGTH) &&
+          (key !== 'form' || form.length > NAME_LENGTH) &&
+          value !== null &&
+          value !== '',
+      )
       .map(([key, value]) => ({ label: labelFor(key), value: show(value) })),
   }
 }

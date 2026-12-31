@@ -1,8 +1,9 @@
+/** Tests for the data code: the eight known problems, the general rules, and difficult input. */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { change, money } from '../src/pipeline/format'
 import { loadStory, type Story } from '../src/pipeline'
-import { readDate, readFy, toNumber } from '../src/pipeline/normalise'
+import { readDate, readFy, toNumber } from '../src/pipeline/read'
 
 const FILE = readFileSync('data/filings.json', 'utf8')
 function ok(input: unknown): Story {
@@ -16,8 +17,14 @@ function err(input: string) {
   return r.error
 }
 const accounts = (start: number, revenue: unknown, extra: object = {}) => ({
-  id: `A${start}`, form: 'Accounts', filed: `${start + 1}-10-30`, unit: 'lakhs', profit: 1, revenue,
-  financial_year: `${start}-${String((start + 1) % 100).padStart(2, '0')}`, ...extra,
+  id: `A${start}`,
+  form: 'Accounts',
+  filed: `${start + 1}-10-30`,
+  unit: 'lakhs',
+  profit: 1,
+  revenue,
+  financial_year: `${start}-${String((start + 1) % 100).padStart(2, '0')}`,
+  ...extra,
 })
 const keys = (s: Story) => s.problems.map((p) => p.key)
 
@@ -28,11 +35,36 @@ describe('Tarangini: the eight problems', () => {
 
   it('reports exactly eight, four of them major', () => {
     expect(s.problems).toHaveLength(8)
-    expect(s.problems.filter((p) => p.level === 'major').map((p) => p.key)).toEqual(['unit-2023', 'missing-accounts', 'loan-S1190', 'versions-2021'])
+    expect(s.problems.filter((p) => p.level === 'major').map((p) => p.key)).toEqual([
+      'unit-2023',
+      'missing-accounts',
+      'loan-S1190',
+      'versions-2021',
+    ])
   })
   it('puts every unit on one scale', () => {
-    expect(s.years.map((y) => y.revenue?.rupees)).toEqual([1840000, 9640000, 21470000, 19830000, undefined, 41290000, 63800000, 89100000, 112460000])
-    expect(s.years.map((y) => y.profit?.rupees)).toEqual([-310000, 410000, 1820000, -2260000, undefined, 2980000, 5400000, 7700000, 10230000])
+    expect(s.years.map((y) => y.revenue?.rupees)).toEqual([
+      1840000,
+      9640000,
+      21470000,
+      19830000,
+      undefined,
+      41290000,
+      63800000,
+      89100000,
+      112460000,
+    ])
+    expect(s.years.map((y) => y.profit?.rupees)).toEqual([
+      -310000,
+      410000,
+      1820000,
+      -2260000,
+      undefined,
+      2980000,
+      5400000,
+      7700000,
+      10230000,
+    ])
   })
   it('corrects 2023-24 and keeps what was filed', () => {
     expect(year(2023).revenue?.correction).toMatchObject({ filed: '₹8.91 lakh', used: '₹8.91 crore' })
@@ -87,7 +119,12 @@ describe('general rules', () => {
   })
   it('accepts an ordinary loan and repayment', () => {
     const loan = { lender: 'B', amount_inr: 100 }
-    const s = ok({ filings: [{ id: '1', form: 'Loan registered', filed: '2020-01-01', ...loan }, { id: '2', form: 'Loan repaid', filed: '2021-06-01', ...loan }] })
+    const s = ok({
+      filings: [
+        { id: '1', form: 'Loan registered', filed: '2020-01-01', ...loan },
+        { id: '2', form: 'Loan repaid', filed: '2021-06-01', ...loan },
+      ],
+    })
     expect(s.problems.filter((p) => p.key.startsWith('loan') || p.key.startsWith('repaid'))).toEqual([])
   })
   it('leaves out figures with no unit', () => {
@@ -96,7 +133,9 @@ describe('general rules', () => {
     expect(keys(s)).toContain('no-unit')
   })
   it('keeps different filings that share an ID', () => {
-    expect(keys(ok({ filings: [accounts(2020, 10, { id: 'S' }), accounts(2021, 11, { id: 'S' })] }))).toContain('shared-id')
+    expect(keys(ok({ filings: [accounts(2020, 10, { id: 'S' }), accounts(2021, 11, { id: 'S' })] }))).toContain(
+      'shared-id',
+    )
   })
   it('counts identical filings once even without an ID', () => {
     const joined = { form: 'Director joined', filed: '2020-05-01', name: 'A' }
@@ -119,15 +158,36 @@ describe('general rules', () => {
     expect(toNumber('n/a')).toBeUndefined()
   })
   it('writes money the Indian way', () => {
-    expect([50000, 1840000, 9999999, 112460000, -310000, 2e12, 0].map(money)).toEqual(['₹50,000', '₹18.4 lakh', '₹1 crore', '₹11.25 crore', '−₹3.1 lakh', '₹2 lakh crore', '₹0'])
+    expect([50000, 1840000, 9999999, 112460000, -310000, 2e12, 0].map(money)).toEqual([
+      '₹50,000',
+      '₹18.4 lakh',
+      '₹1 crore',
+      '₹11.25 crore',
+      '−₹3.1 lakh',
+      '₹2 lakh crore',
+      '₹0',
+    ])
     expect([1.55, 2.02, 5.24, 0.92].map(change)).toEqual(['up 55% on', 'about double', '5.2 times', 'down 8% on'])
   })
 })
 
 describe('empty, wrong and very long input', () => {
-  it.each([['', 'empty'], ['  \n', 'empty'], ['\uFEFF', 'empty'], ['{}', 'no story'], ['[]', 'no story'], ['{"filings":[]}', 'no story'],
-    ['{"filings": [', 'couldn’t read'], ['hello', 'couldn’t read'], ['null', 'doesn’t look like'], ['42', 'doesn’t look like'], ['"x"', 'doesn’t look like'],
-    ['{"a":1}', 'doesn’t look like'], ['{"filings":{"a":1}}', 'doesn’t look like'], ['[1,2,null]', 'doesn’t look like'], ['{"filings":[{"form":"???"}]}', 'doesn’t look like'],
+  it.each([
+    ['', 'empty'],
+    ['  \n', 'empty'],
+    ['\uFEFF', 'empty'],
+    ['{}', 'no story'],
+    ['[]', 'no story'],
+    ['{"filings":[]}', 'no story'],
+    ['{"filings": [', 'couldn’t read'],
+    ['hello', 'couldn’t read'],
+    ['null', 'doesn’t look like'],
+    ['42', 'doesn’t look like'],
+    ['"x"', 'doesn’t look like'],
+    ['{"a":1}', 'doesn’t look like'],
+    ['{"filings":{"a":1}}', 'doesn’t look like'],
+    ['[1,2,null]', 'doesn’t look like'],
+    ['{"filings":[{"form":"???"}]}', 'doesn’t look like'],
   ])('%j gives a clear message', (input, part) => {
     expect(err(input).title.toLowerCase()).toContain(part)
   })
@@ -152,7 +212,13 @@ describe('empty, wrong and very long input', () => {
     expect(s.company).toBe('Unnamed company')
   })
   it('handles 5,000 filings quickly', () => {
-    const filings = Array.from({ length: 5000 }, (_, i) => ({ id: `D${i}`, form: 'Loan registered', lender: 'B', amount_inr: i, filed: `${1970 + (i % 55)}-05-01` }))
+    const filings = Array.from({ length: 5000 }, (_, i) => ({
+      id: `D${i}`,
+      form: 'Loan registered',
+      lender: 'B',
+      amount_inr: i,
+      filed: `${1970 + (i % 55)}-05-01`,
+    }))
     const start = performance.now()
     ok({ company: 'Long '.repeat(500), filings })
     expect(performance.now() - start).toBeLessThan(2000)

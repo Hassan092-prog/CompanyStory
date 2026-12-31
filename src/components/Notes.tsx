@@ -1,12 +1,23 @@
+/** Small pieces of text used across the page. */
 import { useState } from 'react'
-import { basedOnNote, correctionNote } from '../pipeline/format'
+import { basedOnNote, correctionNote } from '../pipeline/corrections'
 import type { Growth, Money } from '../pipeline/types'
 
 /**
  * Every place that shows a corrected figure, or growth measured from one, renders this beside it.
  * It prints nothing when no figure was corrected.
  */
-export function CorrectionNote({ revenue, profit, growth, prefix }: { revenue?: Money; profit?: Money; growth?: Growth; prefix?: string }) {
+export function CorrectionNote({
+  revenue,
+  profit,
+  growth,
+  prefix,
+}: {
+  revenue?: Money
+  profit?: Money
+  growth?: Growth
+  prefix?: string
+}) {
   const own = correctionNote(revenue, profit)
   const based = growth?.basedOn ? basedOnNote(growth.from, growth.basedOn) : null
   if (!own && !based) return null
@@ -20,18 +31,27 @@ export function CorrectionNote({ revenue, profit, growth, prefix }: { revenue?: 
 
 /** Keeps a year such as 2019-20 on one line. */
 export function Years({ children }: { children: string }) {
-  return children.split(/(\d{4}-\d{2}(?!\d))/).map((part, i) => (i % 2 ? <span key={i} className="nowrap">{part}</span> : part))
+  return children.split(/(\d{4}-\d{2}(?!\d))/).map((part, i) =>
+    i % 2 ? (
+      <span key={i} className="nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  )
 }
 
-const LIMIT = 240
+/** Characters shown before "Show more" */
+const TEXT_LIMIT = 240
 
 /** Long text is shortened, with the rest one tap away. */
 export function LongText({ children }: { children: string }) {
   const [open, setOpen] = useState(false)
-  if (children.length <= LIMIT) return <>{children}</>
+  if (children.length <= TEXT_LIMIT) return <>{children}</>
   return (
     <>
-      {open ? children : `${children.slice(0, LIMIT).trimEnd()}… `}{' '}
+      {open ? children : `${children.slice(0, TEXT_LIMIT).trimEnd()}… `}{' '}
       <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? 'Show less' : 'Show more'}
       </button>

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** Tests for the page as a visitor uses it. */
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -13,6 +14,7 @@ afterEach(cleanup)
 /** The smallest block that a reader sees as one unit. */
 const BLOCK = '.readout, .chart-side, .year-story, .filings li, .problem, .numbers > div, tr'
 
+/** Finds text showing a corrected figure, or growth based on one, in a block that doesn't say so. */
 function correctedWithoutNote() {
   const pattern = /₹8\.91 crore|₹77 lakh|up 40%|grows 40%|up 26%/
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
@@ -44,12 +46,15 @@ it('shows filings as filed for a year', async () => {
   expect(within(panel).getByText(/Replaced by S1171/)).toBeTruthy()
 })
 
-it.each([['Empty file', /file is empty/], ['Broken file', /couldn’t read this file/], ['Not filings', /doesn’t look like company filings/]])(
-  '%s keeps the current story and explains the problem', async (label, message) => {
-    await userEvent.click(screen.getByRole('button', { name: label }))
-    expect(within(screen.getByRole('alert')).getByText(message)).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Tarangini')
-  })
+it.each([
+  ['Empty file', /file is empty/],
+  ['Broken file', /couldn’t read this file/],
+  ['Not filings', /doesn’t look like company filings/],
+])('%s keeps the current story and explains the problem', async (label, message) => {
+  await userEvent.click(screen.getByRole('button', { name: label }))
+  expect(within(screen.getByRole('alert')).getByText(message)).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Tarangini')
+})
 
 it('loads a file with some bad filings, then goes back', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Some bad filings' }))
@@ -74,7 +79,15 @@ it('stays on the page when a file is dropped outside the box', () => {
 })
 
 it('treats text in a file as text, never as code', async () => {
-  const file = new File([JSON.stringify({ company: '<img src=x onerror=alert(1)>', filings: [{ form: 'Accounts', financial_year: '2020-21', unit: 'lakhs', revenue: 5, profit: 1 }] })], 'a.json')
+  const file = new File(
+    [
+      JSON.stringify({
+        company: '<img src=x onerror=alert(1)>',
+        filings: [{ form: 'Accounts', financial_year: '2020-21', unit: 'lakhs', revenue: 5, profit: 1 }],
+      }),
+    ],
+    'a.json',
+  )
   await userEvent.upload(screen.getByLabelText('Filings file'), file)
   await screen.findByText(/You’re viewing/)
   expect(document.querySelector('main img')).toBeNull()
