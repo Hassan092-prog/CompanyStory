@@ -1,4 +1,4 @@
-/** The bundled example, and the difficult files offered under "Try your own file". */
+/** The bundled example, and the difficult files offered as test cases at the top of the page. */
 import filings from '../../data/filings.json?raw'
 
 /** Loaded as text, so it goes through the same steps as an uploaded file. */

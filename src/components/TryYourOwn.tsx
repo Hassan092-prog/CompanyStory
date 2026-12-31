@@ -11,17 +11,18 @@ interface Props {
 
 /** Load a file by choosing, dropping or pasting it, or try a difficult sample. Files never leave the browser. */
 export function TryYourOwn({ error, onLoad, onError }: Props) {
+  const [pasting, setPasting] = useState(false)
   const [pasted, setPasted] = useState('')
   const [dragging, setDragging] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   /** Counts attempts, so a slow file can't replace one chosen after it. */
   const latest = useRef(0)
-  const pasteId = useId()
+  const id = useId()
   const errorBox = useRef<HTMLDivElement>(null)
 
-  // On a phone, the message can otherwise appear off-screen.
+  // The message can otherwise appear off-screen. `nearest` moves the page only when it has to.
   useEffect(() => {
-    if (error) errorBox.current?.scrollIntoView?.({ block: 'start' })
+    if (error) errorBox.current?.scrollIntoView?.({ block: 'nearest' })
   }, [error])
 
   // A file dropped just outside the box would otherwise make the browser leave the page.
@@ -63,7 +64,7 @@ export function TryYourOwn({ error, onLoad, onError }: Props) {
   return (
     <div className="try">
       <div
-        className={`drop${dragging ? ' drop-active' : ''}`}
+        className={`picker${dragging ? ' picker-active' : ''}`}
         onDragOver={(e) => {
           e.preventDefault()
           setDragging(true)
@@ -75,10 +76,42 @@ export function TryYourOwn({ error, onLoad, onError }: Props) {
           void read(e.dataTransfer.files[0])
         }}
       >
-        <button type="button" className="button" onClick={() => picker.current?.click()}>
-          Choose a file
-        </button>
-        <p className="quiet">or drop a JSON file here, up to 2 MB. It stays on your device.</p>
+        <fieldset className="picker-mode">
+          <legend className="sr-only">How to add filings</legend>
+          <span aria-hidden="true">Use:</span>
+          <label>
+            <input type="radio" name={id} checked={!pasting} onChange={() => setPasting(false)} />A file
+          </label>
+          <label>
+            <input type="radio" name={id} checked={pasting} onChange={() => setPasting(true)} />
+            Pasted text
+          </label>
+        </fieldset>
+        {pasting ? (
+          <div className="picker-paste">
+            <textarea
+              aria-label="Filings in JSON format"
+              rows={7}
+              spellCheck={false}
+              value={pasted}
+              onChange={(e) => setPasted(e.target.value)}
+              placeholder={FORMAT_EXAMPLE}
+            />
+            <button type="button" className="button" onClick={() => use(pasted, 'Pasted text')}>
+              Show the story
+            </button>
+          </div>
+        ) : (
+          <div className="picker-file">
+            <div>
+              <p className="picker-hint">Drop a JSON file of filings here</p>
+              <p className="quiet">Up to 2 MB. It stays on your device.</p>
+            </div>
+            <button type="button" className="button" onClick={() => picker.current?.click()}>
+              Choose a file
+            </button>
+          </div>
+        )}
         <input
           ref={picker}
           type="file"
@@ -93,13 +126,22 @@ export function TryYourOwn({ error, onLoad, onError }: Props) {
         />
       </div>
 
+      <div className="samples" role="group" aria-labelledby={`${id}-samples`}>
+        <p id={`${id}-samples`}>No file? Try a test case</p>
+        {SAMPLES.map((s) => (
+          <button key={s.label} type="button" className="chip" onClick={() => use(s.text(), s.name)}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+
       <div role="alert" ref={errorBox}>
         {error && (
           <div className="error">
             <h3>{error.error.title}</h3>
             <p className="quiet error-name">{error.name}</p>
             <p>{error.error.message}</p>
-            <p>The story above hasn’t changed.</p>
+            <p>The story below hasn’t changed.</p>
             {error.error.showFormat && (
               <pre tabIndex={0} aria-label="Expected format">
                 {FORMAT_EXAMPLE}
@@ -108,33 +150,6 @@ export function TryYourOwn({ error, onLoad, onError }: Props) {
           </div>
         )}
       </div>
-
-      <div className="samples">
-        <h3>No file? See how it copes with a difficult one</h3>
-        <div className="chips">
-          {SAMPLES.map((s) => (
-            <button key={s.label} type="button" className="chip" onClick={() => use(s.text(), s.name)}>
-              {s.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <details className="paste">
-        <summary>Paste the filings instead</summary>
-        <label htmlFor={pasteId}>Filings in JSON format</label>
-        <textarea
-          id={pasteId}
-          rows={8}
-          spellCheck={false}
-          value={pasted}
-          onChange={(e) => setPasted(e.target.value)}
-          placeholder={FORMAT_EXAMPLE}
-        />
-        <button type="button" className="button" onClick={() => use(pasted, 'Pasted text')}>
-          Show the story
-        </button>
-      </details>
     </div>
   )
 }

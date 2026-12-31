@@ -12,6 +12,9 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+/** The story's headline, below the page's own heading. */
+const headline = () => document.querySelector('.summary h2')!
+
 /** The smallest block that a reader sees as one unit. */
 const BLOCK = '.readout, .chart-side, .year-story, .filings li, .problem, .numbers > div, tr'
 
@@ -54,15 +57,23 @@ it.each([
 ])('%s keeps the current story and explains the problem', async (label, message) => {
   await userEvent.click(screen.getByRole('button', { name: label }))
   expect(within(screen.getByRole('alert')).getByText(message)).toBeTruthy()
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Tarangini')
+  expect(headline().textContent).toContain('Tarangini')
+})
+
+it('puts the file picker and test cases before the story', () => {
+  const story = headline()
+  for (const name of ['Choose a file', 'Empty file', 'Very long file']) {
+    const button = screen.getByRole('button', { name })
+    expect(button.compareDocumentPosition(story) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  }
 })
 
 it('loads a file with some bad filings, then goes back', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Some bad filings' }))
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Kaveri Tiles')
+  expect(headline().textContent).toContain('Kaveri Tiles')
   expect(screen.getByText('We skipped 3 of 8 filings')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: /Back to Tarangini/ }))
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Tarangini')
+  expect(headline().textContent).toContain('Tarangini')
 })
 
 it('shortens a very long file', async () => {
@@ -71,6 +82,14 @@ it('shortens a very long file', async () => {
   expect(document.querySelectorAll('.column')).toHaveLength(10)
   await userEvent.click(screen.getByRole('button', { name: /Show all 60 years/ }))
   expect(document.querySelectorAll('.column')).toHaveLength(60)
+})
+
+it('loads pasted text', async () => {
+  await userEvent.click(screen.getByRole('radio', { name: 'Pasted text' }))
+  await userEvent.click(screen.getByRole('textbox', { name: 'Filings in JSON format' }))
+  await userEvent.paste('[{"form":"Accounts","financial_year":"2020-21","unit":"lakhs","revenue":5,"profit":1}]')
+  await userEvent.click(screen.getByRole('button', { name: 'Show the story' }))
+  expect(screen.getByText(/You’re viewing/).textContent).toContain('Pasted text')
 })
 
 it('stays on the page when a file is dropped outside the box', () => {
@@ -101,7 +120,8 @@ it('shows text from a file as text, never as HTML', async () => {
     screen.getByLabelText('Filings file'),
     new File([JSON.stringify({ company: attack, filings: [filing] })], 'x.json', { type: 'application/json' }),
   )
-  expect((await screen.findByRole('heading', { level: 1 })).textContent).toContain('<img src=x')
+  await screen.findByText(/You’re viewing/)
+  expect(headline().textContent).toContain('<img src=x')
   expect(document.querySelector('main img, main script')).toBeNull()
 })
 

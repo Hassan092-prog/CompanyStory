@@ -8,11 +8,11 @@ The example, Tarangini Packaging Private Limited, and all its figures are made u
 
 ## Features
 
+- **Use your own file, right at the top:** choose, drop or paste a JSON file, or try a test case. Files stay on your device.
 - **The story in one line,** with three key numbers.
 - **Revenue and profit charts** that share the same years. Hover, tap or use the keyboard to see a year in full, or open the figures as a table.
 - **Year by year:** a short summary of each year, with the filings behind it one tap away for accountants and lawyers.
 - **What we found in the data:** each problem, what we did about it and why.
-- **Try your own file:** choose, drop or paste a JSON file. It stays on your device.
 - **Works on any screen** from 320px wide, by keyboard, and in print.
 
 ## Run it
@@ -88,7 +88,7 @@ These come from general rules, not special cases, so they apply to any file. Whe
 | Over 2 MB or 5,000 filings | Declined, with the limit stated |
 | Made to attack the page | Shown as harmless text, or cut short. See [Security](docs/ARCHITECTURE.md#security) |
 
-"Try your own file" has one-click samples for the main cases.
+The test cases at the top of the page show the main ones in one click.
 
 ### File format
 

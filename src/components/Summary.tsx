@@ -11,17 +11,17 @@ interface Props {
 }
 
 /** The story in one line, with its key numbers and a pointer to any problems that affect it. */
-export function Hero({ story, isExample, headingRef }: Props) {
+export function Summary({ story, isExample, headingRef }: Props) {
   const majors = story.problems.filter((p) => p.level === 'major').length
 
   return (
-    <section className="hero">
+    <section className="summary">
       <div className="wrap">
-        <h1 ref={headingRef} tabIndex={-1}>
+        <h2 ref={headingRef} tabIndex={-1}>
           <Years>{story.headline}</Years>
-        </h1>
+        </h2>
         {story.summary.length > 0 && (
-          <p className="lead">
+          <p className="summary-text">
             <Years>{story.summary.join(' ')}</Years>
           </p>
         )}
@@ -45,7 +45,7 @@ export function Hero({ story, isExample, headingRef }: Props) {
           <CorrectionNote key={m.source} revenue={m} />
         ))}
         {(majors > 0 || story.skipped.length > 0) && (
-          <p className="hero-checks">
+          <p className="summary-checks">
             {majors > 0 && (
               <>
                 We found {majors === 1 ? 'a problem' : `${majors} problems`} in the filings that{' '}

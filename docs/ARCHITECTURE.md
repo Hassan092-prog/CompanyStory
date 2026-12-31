@@ -70,15 +70,15 @@ Otherwise the figure stays as filed. A change of 50 times or more that can't be 
 
 ## The page
 
-`App.tsx` holds the only shared state: the current story, the file name (`null` for the example) and the last error. A failed file sets the error and leaves the story alone. A new story changes a React `key`, which closes open panels and resets the selected year.
+`App.tsx` holds the only shared state: the current story, the file name (`null` for the example) and the last error. A failed file sets the error and leaves the story alone. A new story changes a React `key`, which closes open panels and resets the selected year. The page then scrolls to the new story.
 
 | Component | Shows |
 |---|---|
-| `Hero` | Headline, summary, key numbers |
+| `TryYourOwn` | At the top of the page: choose, drop, paste, test cases and error messages |
+| `Summary` | The story's headline, summary, key numbers |
 | `chart/Chart` | Both charts, using `YearColumn`, `Readout` (selected year) and `FiguresTable` |
 | `Timeline` | Each year's story and the filings behind it |
 | `Problems` | Skipped filings, problems and limits |
-| `TryYourOwn` | Choose, drop, paste, samples and error messages |
 | `ErrorBoundary` | A message in place of a story that can't be drawn |
 | `Notes` | `CorrectionNote`, `LongText` ("Show more") and `Years` (keeps 2019-20 on one line) |
 

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Chart } from './components/chart/Chart'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { Hero } from './components/Hero'
 import { Problems } from './components/Problems'
+import { Summary } from './components/Summary'
 import { Timeline } from './components/Timeline'
 import { TryYourOwn } from './components/TryYourOwn'
 import { loadStory, type LoadError, type Story } from './pipeline'
@@ -22,13 +22,14 @@ export function App() {
   const [current, setCurrent] = useState(() => ({ story: firstStory(), name: null as string | null, turn: 0 }))
   const [error, setError] = useState<{ name: string; error: LoadError } | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
+  const storyTop = useRef<HTMLDivElement>(null)
   const { story, name, turn } = current
 
   useEffect(() => {
     document.title = `${story.shortName}: the story in its filings`
     if (turn === 0) return // Leave the visitor's scroll position alone on first load.
-    window.scrollTo({ top: 0 })
     heading.current?.focus({ preventScroll: true })
+    storyTop.current?.scrollIntoView?.({ block: 'start' }) // The story starts below the file picker.
   }, [story, turn])
 
   /** Reports a file that couldn't be used. File names come from outside too, so they are cleaned. */
@@ -49,7 +50,7 @@ export function App() {
       </a>
       <header className="top">
         <div className="wrap top-row">
-          <a className="brand" href="#story">
+          <a className="brand" href="#top">
             Company Story
           </a>
           <nav aria-label="Sections">
@@ -57,55 +58,67 @@ export function App() {
             <a href="#years">Year by year</a>
             <a href="#checks">Data checks</a>
           </nav>
-          <a className="button button-small" href="#try">
+          <a className="button-quiet" href="#try">
             Try your own file
           </a>
         </div>
       </header>
 
-      {name !== null && (
-        <div className="viewing">
+      <main>
+        <section id="try" className="opening">
           <div className="wrap">
-            <p>
-              You’re viewing <strong>{name}</strong>.
+            <h1>
+              Company filings, <span className="accent">told as a story.</span>
+            </h1>
+            <p className="lead">
+              See what happened each year, how revenue and profit changed, and which problems are hiding in the data.
             </p>
-            <button type="button" className="link" onClick={() => load(TARANGINI, null)}>
-              Back to Tarangini Packaging
-            </button>
-          </div>
-        </div>
-      )}
-
-      <main id="story">
-        {/* A new key resets every open panel and selected year when the story changes. */}
-        <ErrorBoundary key={turn}>
-          <Hero story={story} isExample={name === null} headingRef={heading} />
-
-          <section id="money" className="wrap section">
-            <h2>How revenue and profit changed</h2>
-            <Chart years={story.years} />
-          </section>
-
-          <section id="years" className="band">
-            <div className="wrap section">
-              <h2>What happened, year by year</h2>
-              <p className="section-intro">Years run from April to March.</p>
-              <Timeline years={story.years} undated={story.undated} />
-            </div>
-          </section>
-
-          <section id="checks" className="wrap section">
-            <h2>What we found in the data</h2>
-            <Problems story={story} />
-          </section>
-        </ErrorBoundary>
-
-        <section id="try" className="band">
-          <div className="wrap section">
-            <h2>Try your own file</h2>
             <TryYourOwn error={error} onLoad={load} onError={fail} />
           </div>
         </section>
+
+        <div id="story" ref={storyTop}>
+          {/* Outside the ErrorBoundary, so the way back still works if a story can't be drawn. */}
+          <div className="viewing">
+            <div className="wrap">
+              {name === null ? (
+                <p>See it on a sample company</p>
+              ) : (
+                <>
+                  <p>
+                    You’re viewing <strong>{name}</strong>.
+                  </p>
+                  <button type="button" className="link" onClick={() => load(TARANGINI, null)}>
+                    Back to Tarangini Packaging
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* A new key resets every open panel and selected year when the story changes. */}
+          <ErrorBoundary key={turn}>
+            <Summary story={story} isExample={name === null} headingRef={heading} />
+
+            <section id="money" className="wrap section">
+              <h2>How revenue and profit changed</h2>
+              <Chart years={story.years} />
+            </section>
+
+            <section id="years" className="band">
+              <div className="wrap section">
+                <h2>What happened, year by year</h2>
+                <p className="section-intro">Years run from April to March.</p>
+                <Timeline years={story.years} undated={story.undated} />
+              </div>
+            </section>
+
+            <section id="checks" className="wrap section">
+              <h2>What we found in the data</h2>
+              <Problems story={story} />
+            </section>
+          </ErrorBoundary>
+        </div>
       </main>
 
       <footer className="wrap footer">

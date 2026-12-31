@@ -15,7 +15,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     if (!this.state.failed) return this.props.children
     return (
       <div className="wrap section" role="alert">
-        <h1>We couldn’t show this story</h1>
+        <h2>We couldn’t show this story</h2>
         <p>Something in the file isn’t what we expected. Try another file below.</p>
       </div>
     )
