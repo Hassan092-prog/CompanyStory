@@ -3,13 +3,20 @@
  * Everything on the page comes from the object returned by `buildStory`.
  */
 import { cut, list, longDate, money, plural, words } from './format'
+import { clean } from './read'
 import type { Resolved } from './resolve'
 import type { Filing, Money, Skipped, Story, Year } from './types'
 import { buildYears } from './years'
 
+/** Only this much of a name is examined. The pattern below gets very slow on huge ones. */
+const NAME_EXAMINED = 300
+
 /** "Tarangini Packaging Private Limited" becomes "Tarangini Packaging". */
 function shortName(company: string): string {
-  const short = company.replace(/[\s,]+(\(?(private|pvt|public|limited|ltd|llp)\)?\.?[\s,]*)+$/i, '').trim()
+  const short = company
+    .slice(0, NAME_EXAMINED)
+    .replace(/[\s,]+(\(?(private|pvt|public|limited|ltd|llp)\)?\.?[\s,]*)+$/i, '')
+    .trim()
   return cut(short || company)
 }
 
@@ -115,7 +122,7 @@ function writeLimits(filings: Filing[], years: Year[], withProfit: Year[]): stri
 }
 
 export function buildStory(companyInput: unknown, resolved: Resolved, skipped: Skipped[], total: number): Story {
-  const company = typeof companyInput === 'string' && companyInput.trim() ? companyInput.trim() : 'Unnamed company'
+  const company = (typeof companyInput === 'string' && clean(companyInput)) || 'Unnamed company'
   const short = shortName(company)
   const { years, undated } = buildYears(resolved)
   const withRevenue = years.filter((y) => y.revenue)

@@ -79,6 +79,7 @@ Otherwise the figure stays as filed. A change of 50 times or more that can't be 
 | `Timeline` | Each year's story and the filings behind it |
 | `Problems` | Skipped filings, problems and limits |
 | `TryYourOwn` | Choose, drop, paste, samples and error messages |
+| `ErrorBoundary` | A message in place of a story that can't be drawn |
 | `Notes` | `CorrectionNote`, `LongText` ("Show more") and `Years` (keeps 2019-20 on one line) |
 
 **Charts** are ordinary elements sized by CSS. `chart/scale.ts` works out each bar as a share from 0 to 1, and passes it to `site.css` as `--share`. They resize and print without any script, so there is no chart library.
@@ -96,7 +97,31 @@ Otherwise the figure stays as filed. A change of 50 times or more that can't be 
 
 ## Security
 
-Uploaded files are never sent anywhere. `vercel.json` sets a strict Content Security Policy, which allows scripts only from the site itself and stops other sites embedding it. `npm run preview` sends the same headers, so problems show up before going live.
+There is no server code, login, database, cookie or key, so there is nothing of that kind to attack. What remains is a harmful file that someone is persuaded to open, or harmful code reaching the site itself.
+
+**Files are treated as hostile:**
+
+| Attack | Defence |
+|---|---|
+| HTML or scripts in a value | Shown as text by React. The code never uses `innerHTML` |
+| Words built into JavaScript, such as `constructor` | `lookup` in `read.ts` only finds words that are in our tables. Use it for any table searched with text from a file |
+| Invisible or text-reversing characters that disguise a name | Removed by `clean` in `read.ts`, for values and file names |
+| Files made to freeze the page | Limits on file size, filings, fields drawn (40 for each filing) and how much of a name is examined |
+| Extremely deep nesting | That field says it can't be shown, and the rest is kept |
+| Anything we missed | `loadStory` returns an error, and `ErrorBoundary` shows a message instead of a blank page |
+
+**Headers** are in `vercel.json`, and `npm run preview` sends the same ones, so problems show up before going live:
+
+| Header | Effect |
+|---|---|
+| `Content-Security-Policy` | Only the site's own scripts and styles run, turning text into HTML is blocked, and the page can't contact other sites, so an opened file can't be sent elsewhere |
+| `frame-ancestors`, `X-Frame-Options` | Other sites can't put this one in a frame to trick clicks |
+| `Permissions-Policy` | No camera, microphone, location, payment or USB |
+| `Cross-Origin-*`, `nosniff`, `Referrer-Policy` | Keep the site separate from others, and share less with them |
+
+The policy also blocks inline styles in HTML. React's `style` prop still works, because it sets styles from script. Adding an outside font, script or analytics tool means changing the policy on purpose.
+
+**Dependencies:** run `npm audit` now and then. Only React and the font reach visitors, and `package-lock.json` fixes the exact contents of every package.
 
 ## Finding a problem
 
@@ -128,5 +153,5 @@ console.dir(loadStory(text), { depth: null })
 
 ## Tests
 
-- `tests/pipeline.test.ts`: the eight known problems, the general rules, and empty, wrong and very long input.
+- `tests/pipeline.test.ts`: the eight known problems, the general rules, and empty, wrong, very long and hostile input.
 - `tests/page.test.tsx`: the page as a visitor uses it, including the correction rule.

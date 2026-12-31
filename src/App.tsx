@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Chart } from './components/chart/Chart'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { Hero } from './components/Hero'
 import { Problems } from './components/Problems'
 import { Timeline } from './components/Timeline'
 import { TryYourOwn } from './components/TryYourOwn'
 import { loadStory, type LoadError, type Story } from './pipeline'
+import { clean } from './pipeline/read'
 import { TARANGINI } from './samples'
 
 /** The bundled example goes through the same steps as an uploaded file. Tests make sure it loads. */
@@ -29,12 +31,15 @@ export function App() {
     heading.current?.focus({ preventScroll: true })
   }, [story, turn])
 
+  /** Reports a file that couldn't be used. File names come from outside too, so they are cleaned. */
+  const fail = (reason: LoadError, from: string) => setError({ name: clean(from), error: reason })
+
   /** Shows a new story, or keeps the current one and reports what was wrong. */
   function load(text: string, from: string | null) {
     const result = loadStory(text)
-    if (!result.ok) return setError({ name: from ?? 'Example', error: result.error })
+    if (!result.ok) return fail(result.error, from ?? 'Example')
     setError(null)
-    setCurrent({ story: result.story, name: from, turn: turn + 1 })
+    setCurrent({ story: result.story, name: from && clean(from), turn: turn + 1 })
   }
 
   return (
@@ -73,7 +78,7 @@ export function App() {
 
       <main id="story">
         {/* A new key resets every open panel and selected year when the story changes. */}
-        <div key={turn}>
+        <ErrorBoundary key={turn}>
           <Hero story={story} isExample={name === null} headingRef={heading} />
 
           <section id="money" className="wrap section">
@@ -93,12 +98,12 @@ export function App() {
             <h2>What we found in the data</h2>
             <Problems story={story} />
           </section>
-        </div>
+        </ErrorBoundary>
 
         <section id="try" className="band">
           <div className="wrap section">
             <h2>Try your own file</h2>
-            <TryYourOwn error={error} onLoad={load} onError={(e, from) => setError({ name: from, error: e })} />
+            <TryYourOwn error={error} onLoad={load} onError={fail} />
           </div>
         </section>
       </main>

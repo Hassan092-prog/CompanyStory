@@ -4,7 +4,7 @@
  */
 import { asFiled, cut, NAME_LENGTH, trim } from './format'
 import { isRecord } from './parse'
-import { readDate, readFy, readUnit, text, toNumber, UNITS } from './read'
+import { clean, lookup, readDate, readFy, readUnit, saysRevised, text, toNumber, UNITS } from './read'
 import type { Filing, Kind, Money, Skipped } from './types'
 
 /** IDs longer than this are shortened on the page. */
@@ -31,14 +31,19 @@ const LABELS: Record<string, string> = {
   amount_inr: 'Amount (₹)',
 }
 /** "raised_inr" becomes "Raised (₹)", and an unknown "some_field" becomes "Some field". */
-const labelFor = (key: string) => LABELS[key] ?? (key.charAt(0).toUpperCase() + key.slice(1)).replace(/_/g, ' ')
+const labelFor = (key: string) =>
+  lookup(LABELS, key) ?? clean((key.charAt(0).toUpperCase() + key.slice(1)).replace(/_/g, ' '))
 
 /** A raw value as text for the evidence view. */
 function show(value: unknown): string {
   if (typeof value === 'number') return trim(value, 4)
-  if (Array.isArray(value)) return value.map(show).join(', ')
-  if (isRecord(value)) return JSON.stringify(value)
-  return String(value)
+  try {
+    if (Array.isArray(value)) return value.map(show).join(', ')
+    return clean(isRecord(value) ? JSON.stringify(value) : String(value))
+  } catch {
+    // Thousands of lists inside lists exceed what JavaScript can follow. The rest of the filing is still usable.
+    return 'Too deeply nested to show'
+  }
 }
 
 /** Turns one raw record into a clean filing, or explains why it can't be used. */
@@ -49,7 +54,7 @@ export function normalise(raw: unknown, position: number): Filing | Skipped {
   const skip = (reason: string): Skipped => ({ position, id: cut(id, ID_LENGTH), reason })
   if (!form) return skip('It doesn’t say what type of filing it is.')
 
-  const kind = KINDS[form.toLowerCase()] ?? 'other'
+  const kind = lookup(KINDS, form.toLowerCase()) ?? 'other'
   const unit = readUnit(text(raw.unit))
   const source = cut(id, ID_LENGTH) || `Filing ${position}`
   const rawRevenue = toNumber(raw.revenue)
@@ -78,7 +83,7 @@ export function normalise(raw: unknown, position: number): Filing | Skipped {
     // Negative revenue is reported as a problem and left out, not charted.
     revenue: rawRevenue !== undefined && rawRevenue < 0 ? undefined : toMoney(rawRevenue),
     profit: toMoney(rawProfit),
-    revised: /revis|amend/i.test(text(raw.note)),
+    revised: saysRevised(text(raw.note)),
     shareholders: toNumber(raw.shareholders),
     directors: Array.isArray(raw.directors) ? raw.directors.map((d) => cut(text(d))).filter(Boolean) : [],
     person: cut(text(raw.name)) || undefined,

@@ -4,6 +4,24 @@
  */
 import type { Filing } from './types'
 
+/**
+ * Looks up a word that came from a file. A plain `table[word]` would also find names built into
+ * every JavaScript object, such as "constructor", and return something that isn't in the table.
+ */
+export const lookup = <T>(table: Record<string, T>, word: string): T | undefined =>
+  Object.hasOwn(table, word) ? table[word] : undefined
+
+/**
+ * Characters that can't be seen but change what is: control codes, zero-width spaces, and marks that
+ * reverse the text after them, which can disguise a name. The two joiners that Indian scripts need
+ * (U+200C and U+200D) are kept.
+ */
+const INVISIBLE =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g
+
+/** Text that is safe to show: no invisible characters, and single spaces. */
+export const clean = (s: string) => s.replace(INVISIBLE, '').replace(/\s+/g, ' ').trim()
+
 /** Rupees in one of each unit. */
 export const UNITS: Record<string, number> = { rupees: 1, thousands: 1e3, lakhs: 1e5, millions: 1e6, crores: 1e7 }
 
@@ -28,14 +46,14 @@ const UNIT_NAMES: Record<string, string> = {
 }
 
 /** The unit's standard name, such as "lakhs", or undefined if we don't recognise it. */
-export const readUnit = (raw: string): string | undefined => UNIT_NAMES[raw.toLowerCase()]
+export const readUnit = (raw: string): string | undefined => lookup(UNIT_NAMES, raw.toLowerCase())
 
 /** Dates outside these years are treated as mistakes. This also limits how many years can be drawn. */
 const FIRST_YEAR = 1850
 const LAST_YEAR = 2100
 
-/** Trimmed text from a string or number. Anything else becomes ''. */
-export const text = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '')
+/** Clean text from a string or number. Anything else becomes ''. */
+export const text = (v: unknown) => (typeof v === 'string' ? clean(v) : typeof v === 'number' ? String(v) : '')
 
 /** Larger than India's whole economy in rupees, so never a real company figure. */
 const ABSURD = 1e15
@@ -73,6 +91,10 @@ export function readDate(raw: string): { filed: string | null; dateStyle: Filing
   }
   return { filed: null, dateStyle: 'none' }
 }
+
+/** "Revised" or "amended", but not "Not revised", "unrevised" or "no amendments". */
+export const saysRevised = (note: string) =>
+  /revis|amend/i.test(note) && !/\b(no|not|never|without|un|non)[\s-]*(\w+\s+){0,2}(revis|amend)/i.test(note)
 
 /** Reads "2018-19", "2018-2019" or "FY 2018-19" as 2018. The second year must follow the first. */
 export function readFy(raw: string): number | null {

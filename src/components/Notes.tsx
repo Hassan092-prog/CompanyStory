@@ -1,6 +1,7 @@
 /** Small pieces of text used across the page. */
 import { useState } from 'react'
 import { basedOnNote, correctionNote } from '../pipeline/corrections'
+import { cut } from '../pipeline/format'
 import type { Growth, Money } from '../pipeline/types'
 
 /**
@@ -51,7 +52,7 @@ export function LongText({ children }: { children: string }) {
   if (children.length <= TEXT_LIMIT) return <>{children}</>
   return (
     <>
-      {open ? children : `${children.slice(0, TEXT_LIMIT).trimEnd()}… `}{' '}
+      {open ? children : `${cut(children, TEXT_LIMIT)} `}{' '}
       <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? 'Show less' : 'Show more'}
       </button>

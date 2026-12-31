@@ -7,6 +7,8 @@ import { CorrectionNote, LongText, Years } from './Notes'
 const RECENT = 10
 /** Filings listed for a year before "Show all" is pressed. */
 const FILINGS_SHOWN = 20
+/** Fields shown for one filing. Real ones have about ten, and thousands would freeze the page. */
+const FIELDS_SHOWN = 40
 
 /** The evidence: each filing with its values as filed. */
 function FilingList({ filings }: { filings: Filing[] }) {
@@ -21,8 +23,8 @@ function FilingList({ filings }: { filings: Filing[] }) {
               <strong>{f.form}</strong> <span>{f.id}</span>
             </p>
             <dl>
-              {f.rows.map((row) => (
-                <div key={row.label}>
+              {f.rows.slice(0, FIELDS_SHOWN).map((row, j) => (
+                <div key={j}>
                   <dt>{row.label}</dt>
                   <dd>
                     <LongText>
@@ -32,6 +34,9 @@ function FilingList({ filings }: { filings: Filing[] }) {
                 </div>
               ))}
             </dl>
+            {f.rows.length > FIELDS_SHOWN && (
+              <p className="quiet">And {plural(f.rows.length - FIELDS_SHOWN, 'more field')}.</p>
+            )}
             {f.unused && <p className="quiet">{f.unused}, so not used in the story.</p>}
             <CorrectionNote revenue={f.revenue} profit={f.profit} />
           </li>

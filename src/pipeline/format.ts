@@ -102,4 +102,9 @@ export function change(ratio: number): string {
 export const NAME_LENGTH = 60
 
 /** Shortens long names for sentences. The evidence view keeps the full text. */
-export const cut = (s: string, max = NAME_LENGTH) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s)
+export function cut(s: string, max = NAME_LENGTH): string {
+  if (s.length <= max) return s
+  // An emoji takes two places, so drop a half left at the end. It would show as a broken character.
+  const start = s.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '')
+  return `${start.trimEnd()}…`
+}

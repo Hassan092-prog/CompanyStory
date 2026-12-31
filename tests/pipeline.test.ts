@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { change, money } from '../src/pipeline/format'
 import { loadStory, type Story } from '../src/pipeline'
-import { readDate, readFy, toNumber } from '../src/pipeline/read'
+import { readDate, readFy, saysRevised, toNumber } from '../src/pipeline/read'
 
 const FILE = readFileSync('data/filings.json', 'utf8')
 function ok(input: unknown): Story {
@@ -223,4 +223,49 @@ describe('empty, wrong and very long input', () => {
     ok({ company: 'Long '.repeat(500), filings })
     expect(performance.now() - start).toBeLessThan(2000)
   })
+})
+
+describe('hostile files', () => {
+  it('ignores words that are built into JavaScript objects', () => {
+    const base = JSON.stringify(accounts(2020, 10))
+    const s = ok(`{"filings":[${base.slice(0, -1)},"__proto__":{"x":1},"constructor":"y"}]}`)
+    for (const row of s.years[0]!.filings[0]!.rows) expect(typeof row.label).toBe('string')
+    for (const unit of ['constructor', '__proto__', 'toString']) {
+      const story = ok({ filings: [accounts(2020, 10, { unit })] })
+      expect(story.years[0]!.revenue).toBeUndefined()
+      expect(keys(story)).toContain('no-unit')
+    }
+  })
+  it('removes characters that disguise text, and keeps the ones Indian scripts need', () => {
+    expect(ok({ company: 'Safe \u202Eetoh\u200B\u0007 Ltd', filings: [accounts(2020, 10)] }).company).toBe(
+      'Safe etoh Ltd',
+    )
+    expect(ok({ company: 'क्\u200Dष', filings: [accounts(2020, 10)] }).company).toBe('क्\u200Dष')
+  })
+  it('does not freeze on names made to slow it down', () => {
+    const start = performance.now()
+    for (const filler of [' ', ',', 'ltd ', ', '])
+      ok({ company: `a${filler.repeat(100_000)}b`, filings: [accounts(2020, 10)] })
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+  it('keeps the filing when one field is nested too deeply', () => {
+    const base = JSON.stringify(accounts(2020, 10))
+    const s = ok(`{"filings":[${base.slice(0, -1)},"deep":${'['.repeat(50_000)}${']'.repeat(50_000)}}]}`)
+    expect(s.years[0]!.filings[0]!.rows.at(-1)!.value).toBe('Too deeply nested to show')
+  })
+  it('never cuts an emoji in half', () => {
+    for (const pad of [57, 58, 59]) {
+      const name = 'a'.repeat(pad) + '😀'.repeat(5)
+      expect(ok({ company: name, filings: [accounts(2020, 10)] }).shortName).not.toMatch(
+        /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/,
+      )
+    }
+  })
+})
+
+it('does not read "Not revised" as revised', () => {
+  for (const yes of ['Revised', 'Revised figures', 'Amended on 3 May', 'Not the original: revised'])
+    expect(saysRevised(yes), yes).toBe(true)
+  for (const no of ['Not revised', 'Unrevised', 'Not yet revised', 'No amendments', 'Has not been amended', 'Original'])
+    expect(saysRevised(no), no).toBe(false)
 })

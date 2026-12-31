@@ -4,6 +4,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../src/App'
+import { ErrorBoundary } from '../src/components/ErrorBoundary'
 
 beforeEach(() => {
   window.scrollTo = vi.fn()
@@ -91,4 +92,44 @@ it('treats text in a file as text, never as code', async () => {
   await userEvent.upload(screen.getByLabelText('Filings file'), file)
   await screen.findByText(/You’re viewing/)
   expect(document.querySelector('main img')).toBeNull()
+})
+
+it('shows text from a file as text, never as HTML', async () => {
+  const attack = '<img src=x onerror=alert(1)><script>alert(2)</script>'
+  const filing = { id: attack, form: attack, filed: '2024-01-01', [attack]: attack }
+  await userEvent.upload(
+    screen.getByLabelText('Filings file'),
+    new File([JSON.stringify({ company: attack, filings: [filing] })], 'x.json', { type: 'application/json' }),
+  )
+  expect((await screen.findByRole('heading', { level: 1 })).textContent).toContain('<img src=x')
+  expect(document.querySelector('main img, main script')).toBeNull()
+})
+
+it('limits how many fields it draws for one filing', async () => {
+  const many = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`k${i}`, 1]))
+  await userEvent.upload(
+    screen.getByLabelText('Filings file'),
+    new File(
+      [JSON.stringify([{ form: 'Accounts', filed: '2024-01-01', ...many, revenue: 1, unit: 'lakhs' }])],
+      'x.json',
+      {
+        type: 'application/json',
+      },
+    ),
+  )
+  expect(await screen.findByText(/^And 4,\d+ more fields\.$/)).toBeTruthy()
+})
+
+it('shows a message instead of a blank page if a story cannot be drawn', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const Broken = (): never => {
+    throw new Error('test')
+  }
+  render(
+    <ErrorBoundary>
+      <Broken />
+    </ErrorBoundary>,
+  )
+  expect(screen.getByRole('heading', { name: 'We couldn’t show this story' })).toBeTruthy()
+  vi.restoreAllMocks()
 })

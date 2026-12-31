@@ -86,6 +86,7 @@ These come from general rules, not special cases, so they apply to any file. Whe
 | Missing unit, date or year | The filing is listed, but its figures aren't guessed |
 | Many years or long text | The last 10 years show first and long text is shortened, with the rest one tap away |
 | Over 2 MB or 5,000 filings | Declined, with the limit stated |
+| Made to attack the page | Shown as harmless text, or cut short. See [Security](docs/ARCHITECTURE.md#security) |
 
 "Try your own file" has one-click samples for the main cases.
 
