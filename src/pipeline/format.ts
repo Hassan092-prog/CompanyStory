@@ -1,7 +1,12 @@
 import type { Correction, Money } from './types'
 
-const trim = (n: number, digits = 2) =>
-  n.toLocaleString('en-IN', { maximumFractionDigits: digits })
+// Creating a formatter is slow, so keep one for each number of decimals.
+const formatters = new Map<number, Intl.NumberFormat>()
+export function trim(n: number, digits = 2): string {
+  let formatter = formatters.get(digits)
+  if (!formatter) formatters.set(digits, (formatter = new Intl.NumberFormat('en-IN', { maximumFractionDigits: digits })))
+  return formatter.format(n)
+}
 
 const LAKH = 1e5
 const CRORE = 1e7

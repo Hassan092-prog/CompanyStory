@@ -30,6 +30,8 @@ export type Kind =
 /** One filing after cleaning. `rows` keeps the values exactly as filed, for the evidence view. */
 export interface Filing {
   id: string
+  /** False when the filing had no ID and `id` is only its position in the file */
+  hasId: boolean
   form: string
   kind: Kind
   /** ISO date, or null when missing or unreadable */

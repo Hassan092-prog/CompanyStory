@@ -110,7 +110,8 @@ a, .link { color: var(--purple-deep); font-weight: 500; text-underline-offset: 3
 .chart-title-revenue { top: 4px; }
 .chart-title-profit { top: calc(var(--head) + var(--rev) + 14px); }
 .columns { display: grid; grid-template-columns: repeat(var(--columns), minmax(28px, 1fr)); }
-.column { display: block; min-width: 0; padding: var(--head) 0 0; border: 0; background: none; color: var(--ink); border-radius: 8px; }
+.column { position: relative; display: block; min-width: 0; padding: var(--head) 0 0; border: 0; background: none; color: var(--ink); border-radius: 8px; }
+.column:focus-visible { outline-offset: -3px; }
 .column[aria-pressed='true'] { background: linear-gradient(var(--purple-wash), var(--purple-wash)) no-repeat 0 var(--head); }
 .plot { position: relative; display: block; }
 .plot-revenue { height: var(--rev); border-bottom: 1px solid #aeb4bf; }
@@ -175,6 +176,7 @@ th { color: var(--ink); font-weight: 500; }
 .skipped { margin-bottom: 20px; padding: 18px 20px; background: var(--orange-wash); border-radius: 10px; color: var(--ink); }
 
 /* Try your own */
+.try > [role='alert'] { scroll-margin-top: 84px; }
 .try { display: grid; gap: 24px; max-width: 760px; }
 .try > [role='alert']:empty { display: none; }
 .drop { border: 2px dashed #cdb3d5; border-radius: 14px; background: #fff; padding: 28px 20px; text-align: center; display: grid; justify-items: center; gap: 10px; }

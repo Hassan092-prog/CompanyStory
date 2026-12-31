@@ -67,6 +67,12 @@ it('shortens a very long file', async () => {
   expect(document.querySelectorAll('.column')).toHaveLength(60)
 })
 
+it('stays on the page when a file is dropped outside the box', () => {
+  const drop = new Event('drop', { bubbles: true, cancelable: true })
+  document.querySelector('h1')!.dispatchEvent(drop)
+  expect(drop.defaultPrevented).toBe(true)
+})
+
 it('treats text in a file as text, never as code', async () => {
   const file = new File([JSON.stringify({ company: '<img src=x onerror=alert(1)>', filings: [{ form: 'Accounts', financial_year: '2020-21', unit: 'lakhs', revenue: 5, profit: 1 }] })], 'a.json')
   await userEvent.upload(screen.getByLabelText('Filings file'), file)

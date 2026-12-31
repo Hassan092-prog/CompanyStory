@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { MAX_BYTES, TOO_LARGE } from '../pipeline/parse'
 import type { LoadError } from '../pipeline/types'
 import { FORMAT_EXAMPLE, SAMPLES } from '../samples'
@@ -15,6 +15,22 @@ export function TryYourOwn({ error, onLoad, onError }: Props) {
   const picker = useRef<HTMLInputElement>(null)
   const latest = useRef(0)
   const pasteId = useId()
+  const errorBox = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (error) errorBox.current?.scrollIntoView?.({ block: 'start' })
+  }, [error])
+
+  // A file dropped just outside the box would otherwise make the browser leave the page.
+  useEffect(() => {
+    const stay = (e: DragEvent) => e.preventDefault()
+    window.addEventListener('dragover', stay)
+    window.addEventListener('drop', stay)
+    return () => {
+      window.removeEventListener('dragover', stay)
+      window.removeEventListener('drop', stay)
+    }
+  }, [])
 
   async function read(file: File | undefined) {
     if (!file) return
@@ -48,7 +64,7 @@ export function TryYourOwn({ error, onLoad, onError }: Props) {
         />
       </div>
 
-      <div role="alert">
+      <div role="alert" ref={errorBox}>
         {error && (
           <div className="error">
             <h3>{error.error.title}</h3>

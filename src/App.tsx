@@ -59,7 +59,8 @@ export function App() {
         </div>
       )}
 
-      <main id="story" key={turn}>
+      <main id="story">
+        <div key={turn}>
         <section className="hero">
           <div className="wrap">
             <h1 ref={heading} tabIndex={-1}><Years>{story.headline}</Years></h1>
@@ -107,14 +108,15 @@ export function App() {
           <h2>What we found in the data</h2>
           <Problems story={story} />
         </section>
-      </main>
-
-      <section id="try" className="band">
-        <div className="wrap section">
-          <h2>Try your own file</h2>
-          <TryYourOwn error={error} onLoad={load} onError={(e, from) => setError({ name: from, error: e })} />
         </div>
-      </section>
+
+        <section id="try" className="band">
+          <div className="wrap section">
+            <h2>Try your own file</h2>
+            <TryYourOwn error={error} onLoad={load} onError={(e, from) => setError({ name: from, error: e })} />
+          </div>
+        </section>
+      </main>
 
       <footer className="wrap footer">
         <p>Based only on the filings provided. This isn’t legal, tax or financial advice.</p>

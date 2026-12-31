@@ -20,7 +20,7 @@ function removeDuplicates(filings: Filing[], problems: Problem[]): Filing[] {
   const groups = new Map<string, Filing[]>()
   for (const f of filings) {
     const content = f.rows.filter((r) => r.label !== 'Filed on').map((r) => `${r.label}=${r.value}`).sort()
-    const key = JSON.stringify([f.id, f.form.toLowerCase(), f.filed ?? f.filedRaw, content])
+    const key = JSON.stringify([f.hasId ? f.id : '', f.form.toLowerCase(), f.filed ?? f.filedRaw, content])
     groups.set(key, [...(groups.get(key) ?? []), f])
   }
   const kept: Filing[] = []
@@ -35,7 +35,7 @@ function removeDuplicates(filings: Filing[], problems: Problem[]): Filing[] {
     problems.push({
       key: `duplicate-${keep.id}`,
       level: 'minor',
-      title: `${keep.id} is listed ${group.length === 2 ? 'twice' : `${group.length} times`}`,
+      title: `${keep.hasId ? keep.id : `A filing with no ID (${keep.form.toLowerCase()})`} is listed ${group.length === 2 ? 'twice' : `${group.length} times`}`,
       found: `The same ${keep.form.toLowerCase()} filing appears ${group.length === 2 ? 'twice' : `${group.length} times`}.${styleNote}`,
       did: 'Counted it once.',
       why: 'Everything else in the copies is identical.',
@@ -259,6 +259,9 @@ function checkFields(filings: Filing[], problems: Problem[]) {
   minor('no-unit', noUnit, (n) => `${plural(n, 'set')} of accounts ${n === 1 ? 'has' : 'have'} no usable unit`,
     'The filing doesn’t say whether figures are in rupees, lakhs or crores.', 'Listed the filing but left its figures out of the charts.',
     'A guess could be wrong by 100 times or more.')
+  const figures = accounts.filter((f) => f.unit && (f.rawRevenue === undefined || f.rawProfit === undefined))
+  minor('partial', figures, (n) => `${plural(n, 'set')} of accounts ${n === 1 ? 'gives' : 'give'} only one figure`,
+    'Either revenue or profit is missing or isn’t a readable number.', 'Used the one we could read and marked the other “Not given”.', 'We don’t estimate missing figures.')
   minor('negative-revenue', accounts.filter((f) => (f.rawRevenue ?? 0) < 0), (n) => `${plural(n, 'filing')} ${n === 1 ? 'gives' : 'give'} negative revenue`,
     'Revenue is below zero.', 'Left that revenue figure out.', 'Sales can’t normally be negative, so this is likely a mistake.')
   minor('no-year', filings.filter((f) => (f.kind === 'accounts' || f.kind === 'annual-return') && f.fy === null),

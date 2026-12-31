@@ -25,7 +25,7 @@ function eventSentences(filings: Filing[], doubtful: Set<Filing>, lastHolders: {
 
   for (const f of of('incorporation')) {
     const capital = f.amount !== undefined ? ` with ${money(f.amount)} of capital` : ''
-    const led = f.directors.length ? `, led by ${list(f.directors, MAX_NAMES)}` : ''
+    const led = f.directors.length ? `. First directors: ${list(f.directors, MAX_NAMES)}` : ''
     out.push(`Registered${when(f)}${capital}${led}.`)
   }
   for (const f of of('share-allotment')) {
@@ -79,7 +79,7 @@ function accountsText(year: Year, previous: Year | undefined, everProfit: boolea
   const ratio = growth?.ratio ?? 1
   const pct = Math.round((ratio - 1) * 100)
   let title: string
-  if (!previous) title = loss ? 'A small start, at a loss' : 'The first accounts on file'
+  if (!previous) title = loss ? 'The first accounts show a loss' : 'The first accounts on file'
   else if (loss) title = ratio < 0.995 ? 'Revenue dips and it makes a loss' : 'A loss'
   else if (profit && profit.rupees > 0 && !everProfit) title = 'First profit'
   else if (previous.profit && previous.profit.rupees < 0 && profit) title = 'Back in profit'
@@ -89,7 +89,6 @@ function accountsText(year: Year, previous: Year | undefined, everProfit: boolea
   else if (pct > 0) title = `Revenue grows ${pct}%`
   else if (pct < 0) title = `Revenue falls ${-pct}%`
   else title = 'A steady year'
-  if (!previous && loss && revenue.rupees > 1e8) title = 'The first accounts show a loss'
   return { title, sentence: `${revenueText}. ${profitText}.` }
 }
 
@@ -213,7 +212,7 @@ export function buildStory(companyInput: unknown, r: Resolved, skipped: Skipped[
 
   const limits: string[] = []
   const lastAccounts = years.filter((y) => y.hasAccounts).at(-1)
-  if (lastAccounts) limits.push(`The accounts stop at 31 March ${lastAccounts.fy + 1}. Anything since then isn’t shown.`)
+  if (lastAccounts) limits.push(`The accounts stop at 31 March ${lastAccounts.fy + 1}. Results after that aren’t in this file.`)
   const dates = r.filings.map((f) => f.filed).filter((d) => d !== null).sort()
   if (dates.length) limits.push(`The last filing is dated ${longDate(dates.at(-1)!)}.`)
   limits.push('Loans, share issues and board changes are placed by filing date. The event itself may be earlier.')

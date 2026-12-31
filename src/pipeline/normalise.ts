@@ -1,4 +1,4 @@
-import { asFiled, cut } from './format'
+import { asFiled, cut, trim } from './format'
 import { isRecord } from './parse'
 import type { Filing, Kind, Money, Skipped } from './types'
 
@@ -25,11 +25,14 @@ const KINDS: Record<string, Kind> = {
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '')
 
+/** Larger than India's whole economy in rupees, so never a real company figure. */
+const ABSURD = 1e15
+
 export function toNumber(v: unknown): number | undefined {
-  if (typeof v === 'number') return Number.isFinite(v) ? v : undefined
+  if (typeof v === 'number') return Math.abs(v) < ABSURD ? v : undefined
   if (typeof v !== 'string') return undefined
   const cleaned = v.replace(/[₹,\s]/g, '').replace(/^−/, '-')
-  return /^-?\d+(\.\d+)?$/.test(cleaned) ? Number(cleaned) : undefined
+  return /^-?\d+(\.\d+)?$/.test(cleaned) ? toNumber(Number(cleaned)) : undefined
 }
 
 function iso(y: number, m: number, d: number): string | null {
@@ -71,7 +74,7 @@ const LABELS: Record<string, string> = {
 const labelFor = (key: string) => LABELS[key] ?? (key.charAt(0).toUpperCase() + key.slice(1)).replace(/_/g, ' ')
 
 function show(value: unknown): string {
-  if (typeof value === 'number') return value.toLocaleString('en-IN', { maximumFractionDigits: 4 })
+  if (typeof value === 'number') return trim(value, 4)
   if (Array.isArray(value)) return value.map(show).join(', ')
   if (isRecord(value)) return JSON.stringify(value)
   return String(value)
@@ -102,6 +105,7 @@ export function normalise(raw: unknown, position: number): Filing | Skipped {
   const filedRaw = text(raw.filed)
   return {
     id: source,
+    hasId: id !== '',
     form: cut(form),
     kind,
     filedRaw,

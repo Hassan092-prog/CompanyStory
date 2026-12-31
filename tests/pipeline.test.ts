@@ -98,6 +98,16 @@ describe('general rules', () => {
   it('keeps different filings that share an ID', () => {
     expect(keys(ok({ filings: [accounts(2020, 10, { id: 'S' }), accounts(2021, 11, { id: 'S' })] }))).toContain('shared-id')
   })
+  it('counts identical filings once even without an ID', () => {
+    const joined = { form: 'Director joined', filed: '2020-05-01', name: 'A' }
+    const s = ok({ filings: [joined, joined] })
+    expect(s.years[0]!.sentences).toEqual(['A joined the board.'])
+    expect(s.problems.some((p) => p.key.startsWith('duplicate'))).toBe(true)
+  })
+  it('reports accounts with only one readable figure', () => {
+    expect(keys(ok({ filings: [accounts(2020, 10, { profit: 'n/a' })] }))).toContain('partial')
+    expect(keys(ok({ filings: [accounts(2020, 1e300)] }))).toContain('partial')
+  })
   it('reads dates, years and numbers', () => {
     expect(readDate('29/10/2019').filed).toBe('2019-10-29')
     expect(readDate('05/06/2019').filed).toBe('2019-06-05')

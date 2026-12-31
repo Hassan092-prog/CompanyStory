@@ -19,12 +19,12 @@ function axisNumber(rupees: number, size: number): string {
   return `${rupees < 0 ? '−' : ''}${n.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
 }
 
-const profitWords = (p?: Money) => (!p ? 'not given' : p.rupees < 0 ? `loss of ${money(-p.rupees)}` : money(p.rupees))
+const profitWords = (p?: Money) => (!p ? 'profit not given' : p.rupees < 0 ? `loss ${money(-p.rupees)}` : `profit ${money(p.rupees)}`)
 
 function describe(y: Year): string {
   if (!y.hasAccounts) return `${y.label}: no accounts on file`
   const note = correctionNote(y.revenue, y.profit)
-  return `${y.label}: revenue ${y.revenue ? money(y.revenue.rupees) : 'not given'}, profit ${profitWords(y.profit)}.${note ? ` ${note}` : ''}`
+  return `${y.label}: revenue ${y.revenue ? money(y.revenue.rupees) : 'not given'}, ${profitWords(y.profit)}.${note ? ` ${note}` : ''}`
 }
 
 function Readout({ year }: { year: Year }) {
@@ -113,11 +113,11 @@ export function Chart({ years }: { years: Year[] }) {
                     type="button"
                     className="column"
                     aria-pressed={y.fy === current.fy}
-                    aria-label={describe(y)}
                     onClick={() => setSelected(y.fy)}
                     onPointerEnter={(e) => e.pointerType === 'mouse' && setSelected(y.fy)}
                   >
-                    <span className="plot plot-revenue">
+                    <span className="sr-only">{describe(y)}</span>
+                    <span className="plot plot-revenue" aria-hidden="true">
                       {r && (
                         <>
                           <span className={`bar${r.correction ? ' bar-corrected' : ''}`} style={{ '--share': rShare } as React.CSSProperties}>
@@ -128,7 +128,7 @@ export function Chart({ years }: { years: Year[] }) {
                       )}
                       {!y.hasAccounts && <span className="gap"><span className="bar-word">No accounts</span></span>}
                     </span>
-                    <span className="plot plot-profit">
+                    <span className="plot plot-profit" aria-hidden="true">
                       {p && (
                         <>
                           <span className={`bar ${p.rupees < 0 ? 'bar-loss' : ''}${p.correction ? ' bar-corrected' : ''}`} style={{ '--share': pShare } as React.CSSProperties}>
@@ -138,7 +138,7 @@ export function Chart({ years }: { years: Year[] }) {
                         </>
                       )}
                     </span>
-                    <span className="tick">
+                    <span className="tick" aria-hidden="true">
                       <span className="tick-long">{y.label}</span>
                       <span className="tick-short">{fyShort(y.fy)}</span>
                     </span>
