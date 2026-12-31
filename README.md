@@ -1,5 +1,7 @@
 # Company Story
 
+**Live site: [companystory-one.vercel.app](https://companystory-one.vercel.app/)**
+
 Turns one company's filings into a story a business owner can follow in about a minute: what happened each year, how revenue and profit changed, and which problems in the data matter.
 
 The example, Tarangini Packaging Private Limited, and all its figures are made up.
@@ -112,7 +114,9 @@ Any other form is listed under its own name.
 
 ## Put it online
 
-On [Vercel](https://vercel.com), import this repository and deploy. No settings are needed: `vercel.json` covers the build and the security headers.
+The live site runs on [Vercel](https://vercel.com), which publishes every push to `main`.
+
+To host your own copy, import the repository there and deploy. No settings are needed: `vercel.json` covers the build and the security headers.
 
 ## Known limits
 
